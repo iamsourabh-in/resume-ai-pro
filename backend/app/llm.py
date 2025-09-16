@@ -28,7 +28,7 @@ def _rewrite_via_ollama(text: str) -> str:
     """Call a local Ollama HTTP endpoint (blocking)."""
     url = OLLAMA_URL.rstrip('/') + '/v1/generate'
     payload = {
-        "model": "llama2-mini",
+        "model": "gemma3:1b",
         "input": f"Rewrite this resume content for clarity and professional tone:\n\n{text}",
     }
     r = httpx.post(url, json=payload, timeout=60.0)
@@ -62,3 +62,20 @@ def _simple_clean(text: str) -> str:
     """Minimal local fallback used for development when no LLM is configured."""
     cleaned = ' '.join(text.split())
     return cleaned[:16000]
+
+def generate_embedding(text: str) -> Optional[list[float]]:
+    """Generate embeddings for a text using Ollama."""
+    if not OLLAMA_URL:
+        return None
+    try:
+        url = OLLAMA_URL.rstrip('/') + '/api/embeddings'
+        payload = {
+            "model": "gemma3:1b",
+            "prompt": text,
+        }
+        r = httpx.post(url, json=payload, timeout=60.0)
+        r.raise_for_status()
+        data = r.json()
+        return data.get("embedding")
+    except Exception:
+        return None

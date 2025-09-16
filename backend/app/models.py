@@ -1,4 +1,5 @@
 from sqlalchemy import Column, String, Text
+from sqlalchemy.types import JSON
 from .db import Base
 
 
@@ -19,3 +20,4 @@ class Resume(Base):
     rewritten_text = Column(Text, nullable=True)
     storage_path = Column(String, nullable=True)
     template_id = Column(String, nullable=True)
+    embedding = Column(JSON, nullable=True)

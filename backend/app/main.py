@@ -28,18 +28,53 @@ async def list_templates():
 
 
 @app.post("/upload")
-async def upload_resume(file: UploadFile = File(...)):
+async def upload_resume(file: UploadFile = File(...), db: Session = Depends(lambda: next(get_db()))):
     if not file.filename.lower().endswith('.pdf'):
         raise HTTPException(status_code=400, detail="Only PDF files are accepted")
     contents = await file.read()
     text = pdf_utils.extract_text_from_pdf_bytes(contents)
-    return {"filename": file.filename, "extracted_text_preview": text[:1000]}
+    resume_id = str(uuid4())
+    r = models.Resume(
+        id=resume_id,
+        original_filename=file.filename,
+        extracted_text=text,
+        rewritten_text=None,
+        storage_path=None,
+        template_id=None
+    )
+    db.add(r)
+    db.commit()
+    return {
+        "resume_id": resume_id,
+        "filename": file.filename,
+        "extracted_text_preview": text[:1000]
+    }
 
 
 @app.post("/rewrite")
-async def rewrite_resume(text: str):
-    rewritten = llm.rewrite_text(text)
-    return {"rewritten": rewritten}
+async def rewrite_resume(
+    resume_id: str,
+    style: str = "professional",
+    db: Session = Depends(lambda: next(get_db()))
+):
+    r = db.query(models.Resume).filter(models.Resume.id == resume_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="resume not found")
+
+    # Generate embedding
+    embedding = llm.generate_embedding(r.extracted_text)
+
+    # Rewrite with LLM using style
+    prompt = f"Rewrite this resume in a {style} style:\n\n{r.extracted_text}"
+    rewritten = llm.rewrite_text(prompt)
+
+    # Store rewritten and embedding
+    r.rewritten_text = rewritten
+    r.embedding = embedding
+    db.add(r)
+    db.commit()
+
+    return {"resume_id": resume_id, "rewritten": rewritten, "embedding": embedding}
 
 
 @app.post("/generate_pdf")

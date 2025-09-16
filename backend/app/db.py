@@ -8,6 +8,9 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} i
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
+# Import all the models, so that Base has them before being
+# imported by Alembic
+from . import models
 
 def get_db():
     db = SessionLocal()
